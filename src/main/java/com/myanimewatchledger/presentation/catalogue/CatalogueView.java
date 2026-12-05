@@ -733,6 +733,11 @@ public final class CatalogueView extends BorderPane {
                 setText(empty || value == null ? "No preference" : value == AnimePreference.LIKE ? "Like" : "Dislike");
             }
         });
+        Button clearPreference = new Button("Clear");
+        clearPreference.setTooltip(new Tooltip("Remove the suggested preference."));
+        clearPreference.setOnAction(event -> preferenceChoice.setValue(null));
+        HBox preferenceEditor = new HBox(8, preferenceChoice, clearPreference);
+        HBox.setHgrow(preferenceChoice, Priority.ALWAYS);
 
         CheckBox setPriority = new CheckBox("Set Watch Later priority");
         Spinner<Integer> priorityChoice = new Spinner<>(1, 10,
@@ -755,7 +760,7 @@ public final class CatalogueView extends BorderPane {
         fields.setHgap(14);
         fields.setVgap(12);
         fields.addRow(0, new Label("Status"), statusChoice);
-        fields.addRow(1, new Label("Preference"), preferenceChoice);
+        fields.addRow(1, new Label("Preference"), preferenceEditor);
         fields.addRow(2, new Label("Priority"), new VBox(5, setPriority, priorityChoice));
         fields.getColumnConstraints().add(new ColumnConstraints(110));
         ColumnConstraints valueColumn = new ColumnConstraints();
