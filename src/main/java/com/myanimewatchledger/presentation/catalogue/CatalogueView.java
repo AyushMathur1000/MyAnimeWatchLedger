@@ -8,6 +8,7 @@ import com.myanimewatchledger.domain.ledger.AnimePreference;
 import com.myanimewatchledger.domain.recommendation.AnimeRecommendation;
 import com.myanimewatchledger.domain.recommendation.RecommendationDimension;
 import com.myanimewatchledger.domain.recommendation.RecommendationFeedbackAction;
+import com.myanimewatchledger.presentation.DarkDialogStyler;
 import com.myanimewatchledger.presentation.image.MalImageLoader;
 import com.myanimewatchledger.presentation.image.PosterPreviewDialog;
 import com.myanimewatchledger.presentation.feedback.ToastNotifications;
@@ -769,7 +770,7 @@ public final class CatalogueView extends BorderPane {
         dialog.getDialogPane().setContent(body);
         ButtonType addButton = new ButtonType("Add to My Ledger", ButtonBar.ButtonData.OK_DONE);
         dialog.getDialogPane().getButtonTypes().setAll(addButton, ButtonType.CANCEL);
-        dialog.getDialogPane().getStylesheets().addAll(getStylesheets());
+        DarkDialogStyler.apply(dialog);
         dialog.showAndWait().filter(addButton::equals).ifPresent(button -> {
             LedgerStatus selectedStatus = statusChoice.getValue();
             AnimePreference selectedPreference = preferenceChoice.getValue();
