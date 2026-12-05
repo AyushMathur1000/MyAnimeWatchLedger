@@ -59,11 +59,13 @@ When a carousel recommendation is shown, the application stores:
 
 The user can:
 
-- **Accept** — apply the suggested status and any suggested preference/priority to My Ledger.
+- **Review and add** — open an editor prefilled with the suggested values, change status, preference, and optional Watch Later priority, then explicitly add the selected values to My Ledger.
 - **Reject** — indicate disagreement with the recommendation.
 - **Dismiss** — defer the decision; this is not a negative taste signal.
 
-Feedback is stored independently for Status, Preference, and Watch Later Priority. The history model also supports Modified for future editable recommendations. A later adaptive engine can use these events without depending on the current rules implementation.
+The editor offers all six existing ledger statuses. This does not change the recommendation engine's inference rules: Watched, Watching, Abandoned, and Hold are never inferred, but the user may explicitly choose any of them. Like/Dislike can be selected or left unset. Priority is optional, uses the existing 1–10 scale (1 is highest), and is available only when the selected status is Watch Later.
+
+Feedback is stored independently for Status, Preference, and Watch Later Priority. Each field is recorded as Accepted when the user's value matches the suggestion, or Modified when it differs. An unset preference or priority is recorded as NONE. Reject and Dismiss remain distinct responses and do not create ledger entries. A later adaptive engine can use these events without depending on the current rules implementation.
 
 ## Persistence
 
