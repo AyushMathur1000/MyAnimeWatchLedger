@@ -854,22 +854,6 @@ public final class CatalogueView extends BorderPane {
         ToastNotifications.show(this, message, false);
     }
 
-    private boolean applyRecommendation(CatalogueAnime anime, AnimeRecommendation recommendation) {
-        try {
-            controller.addRecommendation(anime, recommendation);
-            String message = "Applied recommendation for “" + anime.preferredTitle() + "”.";
-            if (recommendation.suggestedStatus() == LedgerStatus.BLACKLISTED) {
-                ToastNotifications.showWarning(this, message);
-            } else {
-                ToastNotifications.show(this, message, false);
-            }
-            return true;
-        } catch (RuntimeException failure) {
-            ToastNotifications.show(this, "Could not apply recommendation: " + safeMessage(failure), true);
-            return false;
-        }
-    }
-
     private void handleCarouselNavigationKey(KeyEvent event) {
         if (!carouselMode || (event.getCode() != KeyCode.LEFT && event.getCode() != KeyCode.RIGHT)) return;
         // Preserve caret movement and popup navigation in editable/search controls.
