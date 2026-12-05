@@ -671,17 +671,9 @@ public final class CatalogueView extends BorderPane {
             rationale.setMaxWidth(Double.MAX_VALUE);
             content.add(rationale);
         }
-        Button apply = new Button("Apply suggestion to My Ledger");
-        apply.setOnAction(event -> {
-            if (applyRecommendation(anime, recommendation)) {
-                recordRecommendationResponse(eventId, recommendation, RecommendationFeedbackAction.ACCEPTED)
-                        .whenComplete((ignored, failure) -> {
-                            if (failure != null) Platform.runLater(() ->
-                                    ToastNotifications.show(this, "Recommendation was applied, but feedback "
-                                            + "could not be saved: " + safeMessage(failure), true));
-                        });
-            }
-        });
+        Button apply = new Button("Review and add…");
+        apply.setDefaultButton(true);
+        apply.setOnAction(event -> openRecommendationEditor(anime, recommendation, eventId, panel));
         Button reject = new Button("Reject");
         reject.setTooltip(new Tooltip("I disagree with this recommendation."));
         reject.setOnAction(event -> recordRecommendationResponse(eventId, recommendation,
@@ -696,6 +688,132 @@ public final class CatalogueView extends BorderPane {
                         "Recommendation dismissed for now."))));
         content.add(new HBox(8, apply, reject, dismiss));
         panel.getChildren().setAll(content);
+    }
+
+    private void openRecommendationEditor(CatalogueAnime anime, AnimeRecommendation recommendation,
+                                          long eventId, VBox panel) {
+        Dialog<ButtonType> dialog = new Dialog<>();
+        dialog.setTitle("Review recommendation");
+        dialog.setHeaderText("Choose what should be added to My Ledger");
+        Window owner = getScene() == null ? null : getScene().getWindow();
+        if (owner != null) dialog.initOwner(owner);
+
+        ComboBox<LedgerStatus> statusChoice = new ComboBox<>();
+        statusChoice.getItems().setAll(LedgerStatus.values());
+        statusChoice.setValue(recommendation.suggestedStatus());
+        statusChoice.setMaxWidth(Double.MAX_VALUE);
+        statusChoice.setCellFactory(list -> new ListCell<>() {
+            @Override protected void updateItem(LedgerStatus value, boolean empty) {
+                super.updateItem(value, empty);
+                setText(empty || value == null ? null : displayStatus(value));
+            }
+        });
+        statusChoice.setButtonCell(new ListCell<>() {
+            @Override protected void updateItem(LedgerStatus value, boolean empty) {
+                super.updateItem(value, empty);
+                setText(empty || value == null ? "Choose status…" : displayStatus(value));
+            }
+        });
+
+        ComboBox<AnimePreference> preferenceChoice = new ComboBox<>();
+        preferenceChoice.getItems().setAll(AnimePreference.values());
+        preferenceChoice.setValue(recommendation.suggestedPreference());
+        preferenceChoice.setPromptText("No preference");
+        preferenceChoice.setMaxWidth(Double.MAX_VALUE);
+        preferenceChoice.setCellFactory(list -> new ListCell<>() {
+            @Override protected void updateItem(AnimePreference value, boolean empty) {
+                super.updateItem(value, empty);
+                setText(empty || value == null ? null : value == AnimePreference.LIKE ? "Like" : "Dislike");
+            }
+        });
+        preferenceChoice.setButtonCell(new ListCell<>() {
+            @Override protected void updateItem(AnimePreference value, boolean empty) {
+                super.updateItem(value, empty);
+                setText(empty || value == null ? "No preference" : value == AnimePreference.LIKE ? "Like" : "Dislike");
+            }
+        });
+
+        CheckBox setPriority = new CheckBox("Set Watch Later priority");
+        Spinner<Integer> priorityChoice = new Spinner<>(1, 10,
+                recommendation.suggestedWatchLaterPriority() == null ? 5
+                        : recommendation.suggestedWatchLaterPriority());
+        priorityChoice.setEditable(true);
+        setPriority.setSelected(recommendation.suggestedWatchLaterPriority() != null);
+        Runnable updatePriorityAvailability = () -> {
+            boolean watchLater = statusChoice.getValue() == LedgerStatus.WATCH_LATER;
+            setPriority.setDisable(!watchLater);
+            priorityChoice.setDisable(!watchLater || !setPriority.isSelected());
+            if (!watchLater) setPriority.setSelected(false);
+        };
+        statusChoice.valueProperty().addListener((obs, oldValue, newValue) -> updatePriorityAvailability.run());
+        setPriority.selectedProperty().addListener((obs, oldValue, newValue) ->
+                priorityChoice.setDisable(!newValue || statusChoice.getValue() != LedgerStatus.WATCH_LATER));
+        updatePriorityAvailability.run();
+
+        GridPane fields = new GridPane();
+        fields.setHgap(14);
+        fields.setVgap(12);
+        fields.addRow(0, new Label("Status"), statusChoice);
+        fields.addRow(1, new Label("Preference"), preferenceChoice);
+        fields.addRow(2, new Label("Priority"), new VBox(5, setPriority, priorityChoice));
+        fields.getColumnConstraints().add(new ColumnConstraints(110));
+        ColumnConstraints valueColumn = new ColumnConstraints();
+        valueColumn.setHgrow(Priority.ALWAYS);
+        fields.getColumnConstraints().add(valueColumn);
+
+        Label note = new Label("You can change any suggestion. Nothing is saved until you choose Add to My Ledger.");
+        note.setWrapText(true);
+        VBox body = new VBox(14, fields, note);
+        body.setPadding(new Insets(8));
+        body.setPrefWidth(430);
+        dialog.getDialogPane().setContent(body);
+        ButtonType addButton = new ButtonType("Add to My Ledger", ButtonBar.ButtonData.OK_DONE);
+        dialog.getDialogPane().getButtonTypes().setAll(addButton, ButtonType.CANCEL);
+        dialog.getDialogPane().getStylesheets().addAll(getStylesheets());
+        dialog.showAndWait().filter(addButton::equals).ifPresent(button -> {
+            LedgerStatus selectedStatus = statusChoice.getValue();
+            AnimePreference selectedPreference = preferenceChoice.getValue();
+            Integer selectedPriority = selectedStatus == LedgerStatus.WATCH_LATER && setPriority.isSelected()
+                    ? priorityChoice.getValue() : null;
+            if (selectedStatus == null) {
+                ToastNotifications.show(this, "Choose a ledger status before adding.", true);
+                return;
+            }
+            try {
+                controller.addRecommendation(anime, selectedStatus, selectedPreference, selectedPriority);
+                ToastNotifications.show(this, "Added “" + anime.preferredTitle() + "” to My Ledger as "
+                        + displayStatus(selectedStatus) + ".", selectedStatus == LedgerStatus.BLACKLISTED);
+                recordEditedRecommendationResponse(eventId, recommendation, selectedStatus,
+                        selectedPreference, selectedPriority).whenComplete((ignored, failure) -> {
+                    if (failure != null) Platform.runLater(() -> ToastNotifications.show(this,
+                            "Anime was added, but recommendation feedback could not be saved: "
+                                    + safeMessage(failure), true));
+                });
+                panel.getChildren().setAll(new Label("Added to My Ledger."));
+            } catch (RuntimeException failure) {
+                ToastNotifications.show(this, "Could not add anime: " + safeMessage(failure), true);
+            }
+        });
+    }
+
+    private java.util.concurrent.CompletableFuture<Void> recordEditedRecommendationResponse(
+            long eventId, AnimeRecommendation recommendation, LedgerStatus status,
+            AnimePreference preference, Integer priority) {
+        java.util.concurrent.CompletableFuture<Void> sequence = controller.recordRecommendationFeedback(
+                eventId, RecommendationDimension.STATUS,
+                status == recommendation.suggestedStatus() ? RecommendationFeedbackAction.ACCEPTED
+                        : RecommendationFeedbackAction.MODIFIED, status.name());
+        String preferenceValue = preference == null ? "NONE" : preference.name();
+        RecommendationFeedbackAction preferenceAction = preference == recommendation.suggestedPreference()
+                ? RecommendationFeedbackAction.ACCEPTED : RecommendationFeedbackAction.MODIFIED;
+        sequence = sequence.thenCompose(ignored -> controller.recordRecommendationFeedback(
+                eventId, RecommendationDimension.PREFERENCE, preferenceAction, preferenceValue));
+        String priorityValue = priority == null ? "NONE" : priority.toString();
+        RecommendationFeedbackAction priorityAction = Objects.equals(priority,
+                recommendation.suggestedWatchLaterPriority())
+                ? RecommendationFeedbackAction.ACCEPTED : RecommendationFeedbackAction.MODIFIED;
+        return sequence.thenCompose(ignored -> controller.recordRecommendationFeedback(
+                eventId, RecommendationDimension.WATCH_LATER_PRIORITY, priorityAction, priorityValue));
     }
 
     private java.util.concurrent.CompletableFuture<Void> recordRecommendationResponse(
