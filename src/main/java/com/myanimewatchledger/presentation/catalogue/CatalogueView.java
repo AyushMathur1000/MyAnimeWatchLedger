@@ -787,8 +787,10 @@ public final class CatalogueView extends BorderPane {
             }
             try {
                 controller.addRecommendation(anime, selectedStatus, selectedPreference, selectedPriority);
-                ToastNotifications.show(this, "Added “" + anime.preferredTitle() + "” to My Ledger as "
-                        + displayStatus(selectedStatus) + ".", selectedStatus == LedgerStatus.BLACKLISTED);
+                String confirmation = "Added “" + anime.preferredTitle() + "” to My Ledger as "
+                        + displayStatus(selectedStatus) + ".";
+                if (selectedStatus == LedgerStatus.BLACKLISTED) ToastNotifications.showWarning(this, confirmation);
+                else ToastNotifications.show(this, confirmation, false);
                 recordEditedRecommendationResponse(eventId, recommendation, selectedStatus,
                         selectedPreference, selectedPriority).whenComplete((ignored, failure) -> {
                     if (failure != null) Platform.runLater(() -> ToastNotifications.show(this,
