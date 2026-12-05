@@ -64,8 +64,12 @@ public final class CatalogueController {
     public Optional<LedgerEntry> findLedgerEntry(long malId) { return services.ledger().find(malId); }
     public LedgerEntry add(CatalogueAnime anime, LedgerStatus status) { return services.ledger().add(anime, status); }
     public LedgerEntry addRecommendation(CatalogueAnime anime, AnimeRecommendation recommendation) {
-        return services.ledger().add(anime, recommendation.suggestedStatus(),
+        return addRecommendation(anime, recommendation.suggestedStatus(),
                 recommendation.suggestedPreference(), recommendation.suggestedWatchLaterPriority());
+    }
+    public LedgerEntry addRecommendation(CatalogueAnime anime, LedgerStatus status,
+                                          AnimePreference preference, Integer watchLaterPriority) {
+        return services.ledger().add(anime, status, preference, watchLaterPriority);
     }
     public boolean changeStatus(long malId, LedgerStatus status) {
         return services.ledger().changeStatus(malId, status);
